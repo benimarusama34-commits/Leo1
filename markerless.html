@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Markerless AR — Kisah Batu Nabau</title>
+  <link rel="icon" href="data:," />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600;1,9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #0b1922;
+      --panel: rgba(16, 35, 46, 0.9);
+      --line: rgba(230, 179, 78, 0.28);
+      --text: #f5efe2;
+      --sub: rgba(245, 239, 226, 0.78);
+      --amber: #e6b34e;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html.i18n-hide [data-i18n] {
+      opacity: 0;
+    }
+
+    [data-i18n] {
+      transition: opacity 0.1s ease;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at top, rgba(230, 179, 78, 0.14), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      font-family: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    #ar-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      z-index: 1;
+    }
+
+    .hud-top {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    .hud-btn {
+      pointer-events: auto;
+      text-decoration: none;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .hud-btn:hover {
+      background: var(--amber);
+      color: var(--bg);
+      border-color: var(--amber);
+    }
+
+    .narrator-select-wrap {
+      pointer-events: auto;
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 9px 28px 9px 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--sub);
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      line-height: 1.1;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .narrator-icon {
+      font-size: 13px;
+      line-height: 1;
+    }
+
+    .narrator-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      text-align: center;
+      text-align-last: center;
+      min-width: 34px;
+      cursor: pointer;
+      outline: none;
+      line-height: 1.1;
+    }
+
+    .narrator-select option {
+      background: #10232e;
+      color: #f5efe2;
+      text-align: center;
+    }
+
+    .narrator-select-wrap::after {
+      content: "⇕";
+      position: absolute;
+      right: 11px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 10px;
+      color: var(--sub);
+      pointer-events: none;
+      line-height: 1;
+    }
+
+    .status-pill {
+      pointer-events: auto;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      color: var(--amber);
+      padding: 8px 13px;
+      border-radius: 16px;
+      font-size: 11.5px;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: normal;
+      overflow-wrap: break-word;
+      max-width: 148px;
+      backdrop-filter: blur(8px);
+      text-align: center;
+    }
+
+    @media (max-width: 480px) {
+      .hud-top {
+        gap: 6px;
+      }
+
+      .hud-btn {
+        padding: 8px 11px;
+        font-size: 11.5px;
+      }
+
+      .narrator-select-wrap {
+        padding: 8px 24px 8px 10px;
+        font-size: 11.5px;
+        gap: 4px;
+      }
+
+      .narrator-select {
+        font-size: 11.5px;
+        min-width: 28px;
+      }
+
+      .status-pill {
+        padding: 7px 11px;
+        font-size: 11px;
+        line-height: 1.2;
+        border-radius: 14px;
+        max-width: 126px;
+      }
+    }
+
+    @media (max-width: 380px) {
+      #narratorLabel {
+        display: none;
+      }
+    }
+
+    #scene-loader {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      pointer-events: none;
+    }
+
+    #scene-loader.is-visible {
+      display: flex;
+    }
+
+    .loader-pill {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      min-width: min(340px, 88vw);
+      max-width: 420px;
+      background: rgba(14, 38, 49, 0.88);
+      border: 1px solid rgba(245, 239, 226, 0.14);
+      border-radius: 999px;
+      padding: 14px 22px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    .loader-spinner {
+      width: 28px;
+      height: 28px;
+      flex: 0 0 28px;
+      border-radius: 50%;
+      border: 3px solid rgba(245, 239, 226, 0.22);
+      border-top-color: var(--amber);
+      animation: spin3d 0.85s linear infinite;
+    }
+
+    @keyframes spin3d {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    .loader-content {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .loader-text {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+
+    .loader-track {
+      flex: 1;
+      height: 6px;
+      min-width: 56px;
+      background: rgba(245, 239, 226, 0.16);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .loader-bar {
+      width: 25%;
+      height: 100%;
+      background: rgba(245, 239, 226, 0.55);
+      border-radius: 999px;
+      transition: width 0.18s ease;
+    }
+
+    .hud-bottom {
+      position: fixed;
+      bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+      left: 14px;
+      right: 14px;
+      z-index: 20;
+      max-width: 680px;
+      margin-inline: auto;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 15px 18px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 14px 32px rgba(0, 0, 0, 0.35);
+      text-align: center;
+    }
+
+    .model-bar {
+      display: flex;
+      justify-content: flex-start;
+      align-items: center;
+      gap: 10px;
+      overflow-x: auto;
+      padding: 4px 6px 6px;
+      margin-bottom: 10px;
+      scrollbar-width: thin;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .model-chip {
+      flex: 0 0 38px;
+      width: 38px;
+      height: 38px;
+      border: 1px solid rgba(245, 239, 226, 0.22);
+      background: rgba(16, 35, 46, 0.65);
+      color: var(--text);
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+    }
+
+    .model-chip:hover {
+      background: rgba(245, 239, 226, 0.14);
+      border-color: rgba(230, 179, 78, 0.55);
+    }
+
+    .model-chip.active {
+      background: var(--amber);
+      border-color: var(--amber);
+      color: var(--bg);
+      font-weight: 800;
+    }
+
+    .scene-title {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: 17px;
+      font-weight: 700;
+      color: #fffcf6;
+      margin-bottom: 3px;
+    }
+
+    .scene-hint {
+      font-size: 12.5px;
+      color: var(--sub);
+      line-height: 1.5;
+      margin-bottom: 12px;
+    }
+
+    .action-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--line);
+      background: rgba(245, 239, 226, 0.08);
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.1;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(245, 239, 226, 0.16);
+    }
+
+    .ctrl-btn.primary {
+      border: 1px solid var(--line);
+      background: rgba(245, 239, 226, 0.08);
+      color: var(--text);
+    }
+
+    .ctrl-btn.primary:hover {
+      background: rgba(245, 239, 226, 0.16);
+    }
+
+    @media (max-width: 480px) {
+      .hud-bottom {
+        padding: 12px;
+      }
+
+      .scene-hint {
+        font-size: 11.5px;
+        margin-bottom: 8px;
+      }
+
+      .action-row {
+        flex-wrap: nowrap;
+        gap: 6px;
+      }
+
+      .ctrl-btn {
+        padding: 7px 10px;
+        font-size: 11px;
+      }
+    }
+
+    #intro-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      background: radial-gradient(circle at top, rgba(230, 179, 78, 0.14), transparent 45%), var(--bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    #intro-overlay.hidden {
+      display: none;
+    }
+
+    .intro-card {
+      max-width: 440px;
+      width: 100%;
+      background: var(--text);
+      color: #10232e;
+      border: 1px solid rgba(230, 179, 78, 0.45);
+      border-radius: 22px;
+      padding: 26px 22px;
+      text-align: center;
+      box-shadow: 0 20px 44px rgba(0, 0, 0, 0.4);
+    }
+
+    .intro-card .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      color: #b87914;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .intro-card h1 {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: 25px;
+      color: #10232e;
+      margin-bottom: 10px;
+    }
+
+    .intro-card p {
+      font-size: 14px;
+      color: #3e5563;
+      margin-bottom: 18px;
+      line-height: 1.6;
+    }
+
+    .start-btn {
+      width: 100%;
+      border: none;
+      background: var(--amber);
+      color: var(--bg);
+      font-size: 15px;
+      font-weight: 800;
+      padding: 13px 18px;
+      border-radius: 999px;
+      cursor: pointer;
+      margin-bottom: 10px;
+      transition: background 0.2s ease;
+    }
+
+    .start-btn:hover {
+      background: #f0c265;
+    }
+
+    .back-btn {
+      display: inline-block;
+      text-decoration: none;
+      color: #3e5563;
+      font-size: 13px;
+      font-weight: 700;
+      padding-top: 6px;
+    }
+
+    .back-btn:hover {
+      color: #10232e;
+    }
+  </style>
+
+  <script>
+    if (localStorage.getItem("nabau_lang") === "en") {
+      document.documentElement.lang = "en";
+      document.documentElement.classList.add("i18n-hide");
+    }
+  </script>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.157.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.157.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="ar-canvas"></canvas>
+
+  <div id="scene-loader" aria-live="polite">
+    <div class="loader-pill">
+      <div class="loader-spinner" aria-hidden="true"></div>
+      <div class="loader-content">
+        <span class="loader-text" id="loaderText">Memuatkan babak 3D...</span>
+        <div class="loader-track" aria-hidden="true">
+          <div class="loader-bar" id="loaderBar"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hud-top">
+    <a href="experience.html" class="hud-btn" data-i18n="markerlessBackBtn">← Kembali</a>
+    <label class="narrator-select-wrap" for="narratorSelect">
+      <span class="narrator-icon" aria-hidden="true">🎙️</span>
+      <span id="narratorLabel">Pencerita:</span>
+      <select id="narratorSelect" class="narrator-select" aria-label="Narrator language">
+        <option value="ms">BM</option>
+        <option value="en">EN</option>
+        <option value="ib">IB</option>
+      </select>
+    </label>
+    <span class="status-pill" id="statusPill" data-i18n="markerlessStatusSurface">Mod Permukaan 3D</span>
+  </div>
+
+  <div class="hud-bottom">
+    <div class="model-bar" id="modelBar" aria-label="Senarai Babak"></div>
+    <div class="scene-title" id="modelTitle">Please Select a Scene / 3D Model</div>
+    <div class="scene-hint" id="modelHint">Tap any scene number (1–12) above to load the 3D model and start narration.</div>
+    <div class="action-row">
+      <button type="button" class="ctrl-btn primary" id="actionBtn" data-i18n="markerlessActionBtn">✨ ACTION</button>
+      <button type="button" class="ctrl-btn" id="resetBtn" data-i18n="markerlessResetBtn">↺ Tetap Semula</button>
+      <button type="button" class="ctrl-btn" id="audioBtn" data-i18n="markerlessAudioOn">🔊 Audio: ON</button>
+    </div>
+  </div>
+
+  <div id="intro-overlay">
+    <div class="intro-card">
+      <span class="tag" data-i18n="markerlessIntroTag">MARKERLESS AR • KISAH BATU NABAU</span>
+      <h1 data-i18n="markerlessIntroHeading">Lihat 3D (Tanpa Buku)</h1>
+      <p data-i18n="markerlessIntroDesc">
+        Terokai watak dan model 3D Kisah Batu Nabau secara langsung tanpa perlu mengimbas halaman buku. Pilih nombor babak (1–12) untuk memuatkan model 3D dan audio pencerita.
+      </p>
+      <button type="button" class="start-btn" id="enterBtn" data-i18n="markerlessEnterBtn">Mulakan Pengalaman</button>
+      <a href="experience.html" class="back-btn" data-i18n="markerlessIntroBackLink">Kembali ke Pilihan Mod AR</a>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+  <script type="module">
+    import * as THREE from "three";
+    import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+    import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+
+    const uiIsEn = localStorage.getItem("nabau_lang") === "en";
+    const tAr = (key) => (window.getArText ? window.getArText(key) : "");
+    const resolveUrl = (src) => (src ? encodeURI(src) : "");
+
+    let narratorLang = uiIsEn ? "en" : "ms";
+
+    const A5_WIDTH_MM = 148;
+    const A5_HEIGHT_MM = 210;
+    const A5_ASPECT = A5_WIDTH_MM / A5_HEIGHT_MM;
+    const HIDE_AFTER_NARRATION_MS = 3000;
+    const BASE_Y = -0.12;
+    const DEFAULT_FIT_SIZE = 2.00;
+    const TOTAL_SCENES = 12;
+
+    const defaultSceneHint = uiIsEn
+      ? "Drag 1 finger to rotate model • Tap 3D model for sound effect."
+      : "Seret 1 jari untuk pusing model • Sentuh model 3D untuk kesan bunyi.";
+
+    const sfxConfig = {
+      1: { src: "./Sound/Scene1.mp3", maxSec: 5 },
+      2: { src: "./Sound/Scene2.mp3", maxSec: 4 },
+      3: { src: "./Sound/Scene3_8.mp3", maxSec: 4 },
+      4: { src: "./Sound/Scene4_6.mp3", maxSec: 5 },
+      5: { src: "./Sound/Scene5.mp3", maxSec: 4 },
+      6: { src: "./Sound/Scene4_6.mp3", maxSec: 5 },
+      7: { src: "", maxSec: 0 },
+      8: { src: "./Sound/Scene3_8.mp3", maxSec: 4 },
+      9: { src: "./Sound/Scene9.mp3", maxSec: 4 },
+      10: { src: "./Sound/Scene10.mp3", maxSec: 5 },
+      11: { src: "./Sound/Scene3_8.mp3", maxSec: 5 },
+      12: { src: "", maxSec: 0 }
+    };
+
+    const modelsConfig = Array.from({ length: TOTAL_SCENES }, (_, idx) => {
+      const n = idx + 1;
+      const sfx = sfxConfig[n] || { src: "", maxSec: 0 };
+      const modelPath = n === 10
+        ? "./GLB_optimized/Nabau_Skin1.glb"
+        : `./GLB_optimized/Scene${n}.glb`;
+
+      return {
+        id: `scene-${n}`,
+        chip: `${n}`,
+        title: uiIsEn ? `Scene ${n}` : `Babak ${n}`,
+        hint: defaultSceneHint,
+        path: modelPath,
+        audioMs: `./Malay/SCENE ${n}.mp3`,
+        audioEn: `./English/SCENE ${n}.mp3`,
+        audioIb: `./Iban/Page${n}.mp4`,
+        bgAudio: "",
+        tapAudio: sfx.src || "",
+        tapMaxSec: sfx.maxSec || 0,
+        fitSize: A5_ASPECT > 0 ? DEFAULT_FIT_SIZE : DEFAULT_FIT_SIZE
+      };
+    });
+
+    const canvas = document.getElementById("ar-canvas");
+    const sceneLoaderEl = document.getElementById("scene-loader");
+    const loaderTextEl = document.getElementById("loaderText");
+    const loaderBarEl = document.getElementById("loaderBar");
+    const introOverlay = document.getElementById("intro-overlay");
+    const statusPill = document.getElementById("statusPill");
+    const modelBar = document.getElementById("modelBar");
+    const modelTitle = document.getElementById("modelTitle");
+    const modelHint = document.getElementById("modelHint");
+    const actionBtn = document.getElementById("actionBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const audioBtn = document.getElementById("audioBtn");
+    const narratorLabel = document.getElementById("narratorLabel");
+    const narratorSelect = document.getElementById("narratorSelect");
+
+    function setLoadingOverlay(visible, percent = 25) {
+      if (!sceneLoaderEl) return;
+      if (visible) {
+        loaderTextEl.textContent = uiIsEn ? "Loading 3D scene..." : "Memuatkan babak 3D...";
+        const clamped = Math.max(15, Math.min(100, percent));
+        loaderBarEl.style.width = `${clamped}%`;
+        sceneLoaderEl.classList.add("is-visible");
+      } else {
+        sceneLoaderEl.classList.remove("is-visible");
+      }
+    }
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 1.35, 3.4);
+    camera.lookAt(0, -0.05, 0);
+
+    scene.add(new THREE.HemisphereLight(0xfffcf6, 0x10232e, 1.35));
+    const dirLight = new THREE.DirectionalLight(0xe6b34e, 1.25);
+    dirLight.position.set(2, 3, 2);
+    scene.add(dirLight);
+
+    const objectHolder = new THREE.Group();
+    objectHolder.position.y = BASE_Y;
+    scene.add(objectHolder);
+
+    const loader = new GLTFLoader();
+    loader.setMeshoptDecoder(MeshoptDecoder);
+
+    // Tekstur batu Scene 10: C:\KisahBatuNabau\StoneTexture.jpeg
+    const stoneTexture = new THREE.TextureLoader().load(
+      resolveUrl("./StoneTexture.jpeg"),
+      undefined,
+      undefined,
+      (err) => console.warn("Gagal memuatkan ./StoneTexture.jpeg:", err)
+    );
+
+    let hasSelection = false;
+    let activeIndex = -1;
+    let autoHiddenAfterNarration = false;
+    let currentMixer = null;
+    let currentActions = [];
+    let isMuted = false;
+    let narrationAudio = null;
+    let bgAudio = null;
+    let tapAudio = null;
+    let tapStopTimer = null;
+    let tapFadeInterval = null;
+    let autoHideTimer = null;
+    let loadToken = 0;
+    let hasModelVisible = false;
+    const clock = new THREE.Clock();
+
+    function startScene10StoneTransition(expectedToken, expectedIndex) {
+      if (expectedIndex !== 9) return;
+      if (!objectHolder || objectHolder.children.length === 0) return;
+      if (objectHolder._stoneTransitionStarted) return;
+
+      if (!stoneTexture || !stoneTexture.image) {
+        console.warn("StoneTexture.jpeg belum siap dimuatkan.");
+        return;
+      }
+
+      objectHolder._stoneTransitionStarted = true;
+
+      const targetMeshes = [];
+      const fallbackMeshes = [];
+
+      objectHolder.traverse((node) => {
+        if (node.isMesh && node.material) {
+          fallbackMeshes.push(node);
+          if (node.name === "Mesh_0001") {
+            targetMeshes.push(node);
+          }
+        }
+      });
+
+      const meshesToConvert = targetMeshes.length > 0 ? targetMeshes : fallbackMeshes;
+      const transitions = [];
+
+      meshesToConvert.forEach((node) => {
+        const originalMaterials = Array.isArray(node.material)
+          ? node.material
+          : [node.material];
+
+        const newMaterials = originalMaterials.map((originalMat) => {
+          const mat = originalMat.clone();
+
+          const texCanvas = document.createElement("canvas");
+          texCanvas.width = 256;
+          texCanvas.height = 256;
+
+          const ctx = texCanvas.getContext("2d");
+
+          if (originalMat.map && originalMat.map.image) {
+            ctx.drawImage(originalMat.map.image, 0, 0, 256, 256);
+          } else {
+            ctx.fillStyle = originalMat.color
+              ? "#" + originalMat.color.getHexString()
+              : "#ffffff";
+            ctx.fillRect(0, 0, 256, 256);
+          }
+
+          const baseImage = ctx.getImageData(0, 0, 256, 256);
+          const basePixels = new Uint8ClampedArray(baseImage.data);
+
+          const stoneCanvas = document.createElement("canvas");
+          stoneCanvas.width = 256;
+          stoneCanvas.height = 256;
+
+          const stoneCtx = stoneCanvas.getContext("2d");
+          stoneCtx.drawImage(stoneTexture.image, 0, 0, 256, 256);
+
+          const stoneImage = stoneCtx.getImageData(0, 0, 256, 256);
+          const stonePixels = stoneImage.data;
+
+          const finalTexture = new THREE.CanvasTexture(texCanvas);
+          finalTexture.colorSpace = THREE.SRGBColorSpace;
+          finalTexture.flipY = false;
+
+          if (originalMat.map) {
+            finalTexture.wrapS = originalMat.map.wrapS;
+            finalTexture.wrapT = originalMat.map.wrapT;
+            finalTexture.repeat.copy(originalMat.map.repeat);
+            finalTexture.offset.copy(originalMat.map.offset);
+            finalTexture.rotation = originalMat.map.rotation;
+          }
+
+          mat.map = finalTexture;
+          mat.color.set("#ffffff");
+          mat.needsUpdate = true;
+
+          transitions.push({
+            mat,
+            ctx,
+            basePixels,
+            stonePixels,
+            finalTexture,
+            originalRoughness: mat.roughness ?? 0.5
+          });
+
+          return mat;
+        });
+
+        node.material = Array.isArray(node.material)
+          ? newMaterials
+          : newMaterials[0];
+      });
+
+      if (transitions.length === 0) return;
+
+      setTimeout(() => {
+        if (expectedToken !== loadToken || expectedIndex !== activeIndex || !hasModelVisible) return;
+
+        const duration = 6000;
+        const startTime = performance.now();
+
+        function animateStone(now) {
+          if (expectedToken !== loadToken || expectedIndex !== activeIndex || !hasModelVisible) return;
+
+          const progress = Math.min((now - startTime) / duration, 1);
+
+          transitions.forEach((item) => {
+            const image = item.ctx.createImageData(256, 256);
+            const pixels = image.data;
+
+            for (let i = 0; i < pixels.length; i += 4) {
+              const pixelIndex = i / 4;
+              const x = pixelIndex % 256;
+              const y = Math.floor(pixelIndex / 256);
+
+              const noiseValue = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+              const noise = noiseValue - Math.floor(noiseValue);
+
+              const amount = THREE.MathUtils.clamp(
+                (progress - (noise * 0.8)) / 0.2,
+                0,
+                1
+              );
+
+              for (let channel = 0; channel < 3; channel++) {
+                pixels[i + channel] =
+                  item.basePixels[i + channel] * (1 - amount) +
+                  item.stonePixels[i + channel] * amount;
+              }
+
+              pixels[i + 3] = item.basePixels[i + 3];
+            }
+
+            item.ctx.putImageData(image, 0, 0);
+            item.finalTexture.needsUpdate = true;
+
+            item.mat.roughness = THREE.MathUtils.lerp(
+              item.originalRoughness,
+              1,
+              progress
+            );
+          });
+
+          if (progress < 1) {
+            requestAnimationFrame(animateStone);
+          }
+        }
+
+        requestAnimationFrame(animateStone);
+      }, 2000);
+    }
+
+    function applyAutoHiddenCaption() {
+      if (uiIsEn) {
+        modelTitle.textContent = "Please Select a Scene";
+        modelHint.textContent = "Tap ✨ Action to replay this scene or tap a scene number (1–12).";
+      } else {
+        modelTitle.textContent = "Sila Pilih Babak";
+        modelHint.textContent = "Tekan ✨ Aksi untuk main semula babak ini atau pilih nombor babak (1–12).";
+      }
+    }
+
+    function clearAutoHideTimer() {
+      if (autoHideTimer) {
+        clearTimeout(autoHideTimer);
+        autoHideTimer = null;
+      }
+    }
+
+    function scheduleHideAfterNarration(expectedToken, expectedIndex) {
+      clearAutoHideTimer();
+      autoHideTimer = setTimeout(() => {
+        autoHideTimer = null;
+        if (expectedToken !== loadToken || expectedIndex !== activeIndex || !hasModelVisible) return;
+        clearCurrentHolder();
+        autoHiddenAfterNarration = true;
+        applyAutoHiddenCaption();
+        renderer.render(scene, camera);
+      }, HIDE_AFTER_NARRATION_MS);
+    }
+
+    function showSelectionPrompt() {
+      clearAutoHideTimer();
+      hasSelection = false;
+      activeIndex = -1;
+      autoHiddenAfterNarration = false;
+      modelBar.querySelectorAll(".model-chip").forEach((btn) => {
+        btn.classList.remove("active");
+      });
+      modelTitle.textContent = uiIsEn ? "Please Select a Scene / 3D Model" : "Sila Pilih Babak / Model 3D";
+      modelHint.textContent = uiIsEn
+        ? "Tap any scene number (1–12) above to display the 3D model and play narration."
+        : "Tekan mana-mana nombor babak (1–12) di atas untuk memaparkan model 3D dan pencerita.";
+    }
+
+    function syncNarratorButtons() {
+      if (narratorSelect) {
+        narratorSelect.value = narratorLang;
+      }
+      narratorLabel.textContent = uiIsEn ? "Narrator:" : "Pencerita:";
+    }
+
+    function getNarrationSrc(cfg) {
+      if (!cfg) return "";
+      if (narratorLang === "ib") return cfg.audioIb || "";
+      if (narratorLang === "en") return cfg.audioEn || cfg.audioMs || "";
+      return cfg.audioMs || cfg.audioEn || "";
+    }
+
+    function stopPlayer(player) {
+      if (!player) return;
+      try {
+        player.pause();
+        player.currentTime = 0;
+        player.removeAttribute("src");
+        player.load();
+      } catch {}
+    }
+
+    function clearTapTimers() {
+      if (tapStopTimer) {
+        clearTimeout(tapStopTimer);
+        tapStopTimer = null;
+      }
+      if (tapFadeInterval) {
+        clearInterval(tapFadeInterval);
+        tapFadeInterval = null;
+      }
+    }
+
+    function stopTapAudio() {
+      clearTapTimers();
+      if (!tapAudio) return;
+      try {
+        tapAudio.pause();
+        tapAudio.currentTime = 0;
+        tapAudio.removeAttribute("src");
+        tapAudio.load();
+      } catch {}
+      tapAudio = null;
+    }
+
+    function stopAllAudio() {
+      clearAutoHideTimer();
+      stopPlayer(narrationAudio); narrationAudio = null;
+      stopPlayer(bgAudio); bgAudio = null;
+      stopTapAudio();
+    }
+
+    function playNarration(rawSrc) {
+      clearAutoHideTimer();
+      stopPlayer(narrationAudio);
+      narrationAudio = null;
+      const src = resolveUrl(rawSrc);
+      if (!src) return;
+
+      const currentToken = loadToken;
+      const currentIndex = activeIndex;
+      const isVideoContainer = /\.mp4($|\?)/i.test(src);
+      const mediaEl = isVideoContainer ? document.createElement("video") : new Audio();
+      if (isVideoContainer) {
+        mediaEl.playsInline = true;
+        mediaEl.preload = "auto";
+      } else {
+        mediaEl.preload = "auto";
+      }
+      mediaEl.src = src;
+      mediaEl.volume = 1;
+      mediaEl.muted = isMuted;
+      mediaEl.addEventListener("ended", () => {
+        if (narrationAudio === mediaEl && currentToken === loadToken && currentIndex === activeIndex) {
+          scheduleHideAfterNarration(currentToken, currentIndex);
+        }
+      });
+      mediaEl.addEventListener("error", () => {
+        console.warn("Fail audio narrator gagal dimuatkan:", src, mediaEl.error);
+      });
+      narrationAudio = mediaEl;
+      const playPromise = mediaEl.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch((err) => {
+          console.warn("Audio narrator disekat/gagal dimainkan:", src, err);
+        });
+      }
+    }
+
+    function playBgAudio(rawSrc) {
+      stopPlayer(bgAudio);
+      bgAudio = null;
+      const src = resolveUrl(rawSrc);
+      if (!src) return;
+      const audio = new Audio(src);
+      audio.loop = true;
+      audio.volume = 0.28;
+      audio.muted = isMuted;
+      bgAudio = audio;
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(() => {});
+      }
+    }
+
+    function playTapAudio(rawSrc, maxSec = 0) {
+      stopTapAudio();
+      const src = resolveUrl(rawSrc);
+      if (!src) return;
+
+      const targetVol = 0.9;
+      const audio = new Audio(src);
+      audio.volume = targetVol;
+      audio.muted = isMuted;
+      tapAudio = audio;
+
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch((err) => {
+          console.warn("Gagal memainkan SFX:", src, err);
+        });
+      }
+
+      if (maxSec > 0) {
+        const fadeDurationMs = 400;
+        const totalMs = maxSec * 1000;
+        const fadeStartMs = Math.max(0, totalMs - fadeDurationMs);
+
+        tapStopTimer = setTimeout(() => {
+          if (tapAudio !== audio) return;
+
+          const steps = 8;
+          const stepTime = fadeDurationMs / steps;
+          let currentStep = 0;
+
+          tapFadeInterval = setInterval(() => {
+            currentStep++;
+            if (tapAudio !== audio) {
+              clearInterval(tapFadeInterval);
+              return;
+            }
+            audio.volume = Math.max(0, targetVol * (1 - currentStep / steps));
+            if (currentStep >= steps) {
+              stopTapAudio();
+            }
+          }, stepTime);
+        }, fadeStartMs);
+      }
+    }
+
+    function setNarratorLang(lang) {
+      narratorLang = lang;
+      syncNarratorButtons();
+      clearAutoHideTimer();
+      if (!hasSelection || activeIndex < 0) return;
+      const cfg = modelsConfig[activeIndex];
+      if (cfg && hasModelVisible) {
+        playNarration(getNarrationSrc(cfg));
+      }
+    }
+
+    if (narratorSelect) {
+      narratorSelect.addEventListener("change", (e) => setNarratorLang(e.target.value));
+    }
+
+    function disposeObject(obj) {
+      if (!obj) return;
+      obj.traverse((node) => {
+        if (node.geometry) node.geometry.dispose();
+        if (node.material) {
+          const mats = Array.isArray(node.material) ? node.material : [node.material];
+          mats.forEach((mat) => {
+            if (!mat) return;
+            for (const key of Object.keys(mat)) {
+              const val = mat[key];
+              if (val && val.isTexture) val.dispose();
+            }
+            mat.dispose();
+          });
+        }
+      });
+    }
+
+    function clearCurrentHolder() {
+      clearAutoHideTimer();
+      hasModelVisible = false;
+      objectHolder._stoneTransitionStarted = false;
+      if (currentMixer) {
+        currentMixer.stopAllAction();
+        currentMixer = null;
+      }
+      currentActions = [];
+      while (objectHolder.children.length > 0) {
+        const child = objectHolder.children[0];
+        disposeObject(child);
+        objectHolder.remove(child);
+      }
+    }
+
+    function fitModelToView(root, desiredMaxDim = DEFAULT_FIT_SIZE) {
+      root.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(root);
+      const size = new THREE.Vector3();
+      box.getSize(size);
+      const maxDim = Math.max(size.x, size.y, size.z) || 1;
+      const fitScale = desiredMaxDim / maxDim;
+      root.scale.setScalar(fitScale);
+      root.updateMatrixWorld(true);
+      const scaledBox = new THREE.Box3().setFromObject(root);
+      const scaledCenter = new THREE.Vector3();
+      scaledBox.getCenter(scaledCenter);
+      root.position.x -= scaledCenter.x;
+      root.position.z -= scaledCenter.z;
+      root.position.y -= scaledBox.min.y;
+    }
+
+    function createPlaceholder() {
+      const group = new THREE.Group();
+      const mesh = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.36, 0),
+        new THREE.MeshStandardMaterial({ color: 0xe6b34e, roughness: 0.4, metalness: 0.2 })
+      );
+      mesh.position.y = 0.42;
+      group.add(mesh);
+
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.5, 0.05, 32),
+        new THREE.MeshStandardMaterial({ color: 0xf5efe2, roughness: 0.5 })
+      );
+      base.position.y = 0.025;
+      group.add(base);
+      return group;
+    }
+
+    function resetTransform() {
+      objectHolder.rotation.set(0, 0, 0);
+      objectHolder.position.set(0, BASE_Y, 0);
+      objectHolder.scale.setScalar(1);
+    }
+
+    function loadGltfWithProgress(url, token) {
+      return new Promise((resolve, reject) => {
+        loader.load(
+          url,
+          (gltf) => resolve(gltf),
+          (xhr) => {
+            if (token !== loadToken) return;
+            if (xhr && xhr.total > 0) {
+              const pct = Math.round((xhr.loaded / xhr.total) * 100);
+              setLoadingOverlay(true, pct);
+            } else {
+              setLoadingOverlay(true, 45);
+            }
+          },
+          (err) => reject(err)
+        );
+      });
+    }
+
+    async function selectModel(index, shouldPlayAudio = true, smoothScroll = true) {
+      const token = ++loadToken;
+      hasSelection = true;
+      activeIndex = index;
+      autoHiddenAfterNarration = false;
+      const cfg = modelsConfig[index];
+
+      const chips = modelBar.querySelectorAll(".model-chip");
+      chips.forEach((btn, idx) => {
+        btn.classList.toggle("active", idx === index);
+      });
+      const activeChip = chips[index];
+      if (activeChip) {
+        if (index === 0) {
+          modelBar.scrollTo({ left: 0, behavior: smoothScroll ? "smooth" : "auto" });
+        } else {
+          const targetScroll =
+            activeChip.offsetLeft - (modelBar.clientWidth - activeChip.clientWidth) / 2;
+          modelBar.scrollTo({ left: Math.max(0, targetScroll), behavior: smoothScroll ? "smooth" : "auto" });
+        }
+      }
+
+      modelTitle.textContent = cfg.title || cfg.chip;
+      modelHint.textContent = cfg.hint || defaultSceneHint;
+
+      stopAllAudio();
+      clearCurrentHolder();
+      resetTransform();
+      setLoadingOverlay(true, 20);
+
+      try {
+        const gltf = await loadGltfWithProgress(resolveUrl(cfg.path), token);
+        if (token !== loadToken) return;
+        const root = gltf.scene;
+        fitModelToView(root, cfg.fitSize || DEFAULT_FIT_SIZE);
+        objectHolder.add(root);
+
+        if (gltf.animations && gltf.animations.length > 0) {
+          currentMixer = new THREE.AnimationMixer(root);
+          currentActions = gltf.animations.map((clip) => {
+            const act = currentMixer.clipAction(clip);
+            act.setLoop(THREE.LoopRepeat, Infinity);
+            act.play();
+            return act;
+          });
+        }
+      } catch (err) {
+        if (token !== loadToken) return;
+        console.warn("Gagal memuatkan model:", cfg.path, err);
+        objectHolder.add(createPlaceholder());
+      } finally {
+        if (token === loadToken) {
+          setLoadingOverlay(false);
+        }
+      }
+
+      if (token !== loadToken) return;
+      hasModelVisible = true;
+      if (index === 9) {
+        startScene10StoneTransition(token, index);
+      }
+      renderer.render(scene, camera);
+
+      if (shouldPlayAudio) {
+        playBgAudio(cfg.bgAudio);
+        playNarration(getNarrationSrc(cfg));
+      }
+    }
+
+    function replayAnimation() {
+      if (currentActions.length > 0) {
+        currentActions.forEach((act) => {
+          act.reset();
+          act.setLoop(THREE.LoopRepeat, Infinity);
+          act.play();
+        });
+      }
+    }
+
+    function triggerSceneAction() {
+      if (!hasSelection || activeIndex < 0) {
+        showSelectionPrompt();
+        return;
+      }
+      const cfg = modelsConfig[activeIndex];
+      if (!cfg) return;
+
+      clearAutoHideTimer();
+      autoHiddenAfterNarration = false;
+      modelTitle.textContent = cfg.title || cfg.chip;
+      modelHint.textContent = cfg.hint || defaultSceneHint;
+
+      if (!hasModelVisible) {
+        selectModel(activeIndex, true, false);
+        return;
+      }
+      replayAnimation();
+      if (activeIndex === 9) {
+        startScene10StoneTransition(loadToken, activeIndex);
+      }
+      playNarration(getNarrationSrc(cfg));
+    }
+
+    function triggerModelTap() {
+      if (!hasSelection || activeIndex < 0) return;
+      const cfg = modelsConfig[activeIndex];
+      if (!cfg) return;
+      playTapAudio(cfg.tapAudio, cfg.tapMaxSec);
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    let isDragging = false;
+    let movedDuringDrag = false;
+    let prevX = 0;
+    let downX = 0;
+    let downY = 0;
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (!hasModelVisible) return;
+      isDragging = true;
+      movedDuringDrag = false;
+      prevX = e.clientX;
+      downX = e.clientX;
+      downY = e.clientY;
+    });
+
+    window.addEventListener("pointermove", (e) => {
+      if (!isDragging || !hasModelVisible) return;
+      objectHolder.rotation.y += (e.clientX - prevX) * 0.012;
+      prevX = e.clientX;
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) {
+        movedDuringDrag = true;
+      }
+    });
+
+    window.addEventListener("pointerup", (e) => {
+      if (!isDragging) return;
+      const wasTap = !movedDuringDrag && Math.hypot(e.clientX - downX, e.clientY - downY) <= 6;
+      isDragging = false;
+
+      if (wasTap && hasModelVisible && objectHolder.children.length > 0) {
+        const rect = canvas.getBoundingClientRect();
+        pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+        raycaster.setFromCamera(pointerNdc, camera);
+        const hits = raycaster.intersectObjects(objectHolder.children, true);
+        if (hits.length > 0) {
+          triggerModelTap();
+        }
+      }
+    });
+
+    canvas.addEventListener(
+      "wheel",
+      (e) => {
+        if (!hasModelVisible) return;
+        e.preventDefault();
+        const factor = e.deltaY > 0 ? 0.92 : 1.08;
+        const nextScale = THREE.MathUtils.clamp(objectHolder.scale.x * factor, 0.35, 2.5);
+        objectHolder.scale.setScalar(nextScale);
+      },
+      { passive: false }
+    );
+
+    async function tryStartWebXR() {
+      if (!navigator.xr) return;
+      try {
+        const supported = await navigator.xr.isSessionSupported("immersive-ar");
+        if (!supported) return;
+        renderer.xr.enabled = true;
+        const session = await navigator.xr.requestSession("immersive-ar", {
+          optionalFeatures: ["local-floor", "hit-test"]
+        });
+        await renderer.xr.setSession(session);
+        const webxrLabel = tAr("markerlessStatusWebXR");
+        if (webxrLabel) statusPill.textContent = webxrLabel;
+      } catch {
+        // Kekal dalam mod permukaan 3D interaktif jika WebXR tidak dibuka
+      }
+    }
+
+    modelsConfig.forEach((cfg, idx) => {
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "model-chip";
+      chip.textContent = cfg.chip;
+      chip.onclick = () => selectModel(idx, true, true);
+      modelBar.appendChild(chip);
+    });
+
+    actionBtn.addEventListener("click", triggerSceneAction);
+    resetBtn.addEventListener("click", resetTransform);
+    audioBtn.addEventListener("click", () => {
+      isMuted = !isMuted;
+      if (narrationAudio) narrationAudio.muted = isMuted;
+      if (bgAudio) bgAudio.muted = isMuted;
+      if (tapAudio) tapAudio.muted = isMuted;
+
+      const label = tAr(isMuted ? "markerlessAudioOff" : "markerlessAudioOn");
+      if (label) {
+        audioBtn.textContent = label;
+      } else {
+        audioBtn.textContent = isMuted ? "🔇 Audio: OFF" : "🔊 Audio: ON";
+      }
+
+      if (!isMuted && hasSelection && hasModelVisible && modelsConfig[activeIndex]) {
+        const cfg = modelsConfig[activeIndex];
+        if (!bgAudio) playBgAudio(cfg.bgAudio);
+        if (!narrationAudio) playNarration(getNarrationSrc(cfg));
+      }
+    });
+
+    document.getElementById("enterBtn").addEventListener("click", async () => {
+      introOverlay.classList.add("hidden");
+      await tryStartWebXR();
+      showSelectionPrompt();
+    });
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    syncNarratorButtons();
+    showSelectionPrompt();
+    document.documentElement.classList.remove("i18n-hide");
+
+    renderer.setAnimationLoop(() => {
+      const delta = clock.getDelta();
+      if (currentMixer) currentMixer.update(delta);
+      renderer.render(scene, camera);
+    });
+  </script>
+</body>
+</html>
